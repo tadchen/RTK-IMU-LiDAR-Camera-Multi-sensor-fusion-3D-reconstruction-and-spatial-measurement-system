@@ -144,7 +144,9 @@ MultiSensorFusion/
 
 统一约定示例：
 
-\[ P_A=T_A\^B P_B \]
+$$
+P_A = T_A^{B} \, P_B
+$$
 
 表示将 B 坐标系下的点转换到 A 坐标系。
 
@@ -218,19 +220,16 @@ lidar_to_camera
 
 投影关系：
 
-\[ `\lambda`{=tex}
-```{=tex}
+$$
+\lambda
 \begin{bmatrix}
-u\\v\\1
+u \\ v \\ 1
 \end{bmatrix}
-```
-= K T_C\^L
-```{=tex}
+= K \, T_C^{L}
 \begin{bmatrix}
-X_L\\Y_L\\Z_L\\1
+X_L \\ Y_L \\ Z_L \\ 1
 \end{bmatrix}
-```
-\]
+$$
 
 ### 阶段验收
 
@@ -301,9 +300,9 @@ normal_visualizer
 
 局部协方差矩阵：
 
-\[
-C=`\frac{1}{N}`{=tex}`\sum`{=tex}\_{i=1}^{N}(p_i-`\bar `{=tex}p)(p_i-`\bar `{=tex}p)^T
-\]
+$$
+C = \frac{1}{N}\sum_{i=1}^{N}\left(p_i - \bar{p}\right)\left(p_i - \bar{p}\right)^{T}
+$$
 
 最小特征值对应的特征向量可作为局部平面法向的估计。
 
@@ -333,7 +332,9 @@ C=`\frac{1}{N}`{=tex}`\sum`{=tex}\_{i=1}^{N}(p_i-`\bar `{=tex}p)(p_i-`\bar `{=te
 
 优化目标：
 
-\[ `\min`{=tex}\_{R,t}`\sum`{=tex}\_i\|Rp_i+t-q_i\|\^2 \]
+$$
+\min_{R,\,t}\sum_i \left\| R\,p_i + t - q_i \right\|^{2}
+$$
 
 实现步骤：
 
@@ -349,7 +350,9 @@ C=`\frac{1}{N}`{=tex}`\sum`{=tex}\_{i=1}^{N}(p_i-`\bar `{=tex}p)(p_i-`\bar `{=te
 
 优化目标：
 
-\[ E(R,t)=`\sum`{=tex}\_i\[n_i\^T(Rp_i+t-q_i)\]\^2 \]
+$$
+E(R,t) = \sum_i \left[ n_i^{T}\left( R\,p_i + t - q_i \right) \right]^{2}
+$$
 
 重点研究：
 
@@ -415,7 +418,9 @@ registration_compare
 
 位姿累计示意：
 
-\[ T_W^{L_k}=T_W^{L\_{k-1}}T\_{L\_{k-1}}\^{L_k} \]
+$$
+T_W^{L_k} = T_W^{L_{k-1}} \, T_{L_{k-1}}^{L_k}
+$$
 
 实际实现时必须统一变换方向和矩阵乘法约定。
 
@@ -502,9 +507,9 @@ LiDAR 位姿数据接口。
 
 姿态更新的简化表达：
 
-\[
-R\_{k+1}=R_k`\operatorname{Exp}`{=tex}(`\omega`{=tex}\_k`\Delta `{=tex}t)
-\]
+$$
+R_{k+1} = R_k \operatorname{Exp}\left( \omega_k \,\Delta t \right)
+$$
 
 ### 代码目标
 
@@ -563,27 +568,36 @@ trajectory_compare
 
 ### 优化目标
 
-\[
-E=E\_{`\text{LiDAR}`{=tex}}+E\_{`\text{GNSS}`{=tex}}+E\_{`\text{IMU}`{=tex}}
-\]
+$$
+E = E_{\text{LiDAR}} + E_{\text{GNSS}} + E_{\text{IMU}}
+$$
 
 GNSS 位置残差：
 
-\[ E\_{`\text{GNSS}`{=tex}}= (p-p\_{`\text{GNSS}`{=tex}})\^T
-`\Sigma`{=tex}*p\^{-1} (p-p*{`\text{GNSS}`{=tex}}) \]
+$$
+E_{\text{GNSS}} = \left( p - p_{\text{GNSS}} \right)^{T}
+\Sigma_p^{-1} \left( p - p_{\text{GNSS}} \right)
+$$
 
 IMU 姿态残差：
 
-\[ E\_{`\text{IMU}`{=tex}}= r_R\^T`\Sigma`{=tex}\_R\^{-1}r_R \]
+$$
+E_{\text{IMU}} = r_R^{T} \Sigma_R^{-1} r_R
+$$
 
 其中：
 
-\[ r_R=`\operatorname{Log}`{=tex}(R\_{`\text{IMU}`{=tex}}\^TR) \]
+$$
+r_R = \operatorname{Log}\left( R_{\text{IMU}}^{T} R \right)
+$$
 
 LiDAR 点到面残差：
 
-\[ E\_{`\text{LiDAR}`{=tex}}= `\sum`{=tex}\_i`\rho`{=tex}`\left`{=tex}(
-`\frac{[n_i^T(Rp_i+t-q_i)]^2}{\sigma_i^2}`{=tex} `\right`{=tex}) \]
+$$
+E_{\text{LiDAR}} = \sum_i \rho\left(
+\frac{\left[ n_i^{T}\left( R\,p_i + t - q_i \right) \right]^{2}}{\sigma_i^{2}}
+\right)
+$$
 
 ### 代码目标
 
@@ -661,19 +675,16 @@ public:
 
 投影关系：
 
-\[ `\lambda`{=tex}
-```{=tex}
+$$
+\lambda
 \begin{bmatrix}
-u\\v\\1
+u \\ v \\ 1
 \end{bmatrix}
-```
-= K T_C\^L
-```{=tex}
+= K \, T_C^{L}
 \begin{bmatrix}
-X_L\\Y_L\\Z_L\\1
+X_L \\ Y_L \\ Z_L \\ 1
 \end{bmatrix}
-```
-\]
+$$
 
 ### 代码目标
 
@@ -732,33 +743,43 @@ colorize_pointcloud
 
 像素反投影：
 
-\[ d_C=`\operatorname{Normalize}`{=tex} `\left`{=tex}( K\^{-1}
-```{=tex}
+$$
+d_C = \operatorname{Normalize}\left( K^{-1}
 \begin{bmatrix}
-u\\v\\1
+u \\ v \\ 1
 \end{bmatrix}
-```
-`\right`{=tex}) \]
+\right)
+$$
 
 转换到世界坐标系：
 
-\[ O_W=t_C^W,`\qquad `{=tex}d_W=R_C^W d_C \]
+$$
+O_W = t_C^{W}, \qquad d_W = R_C^{W} d_C
+$$
 
 射线：
 
-\[ P_W(`\lambda`{=tex})=O_W+`\lambda `{=tex}d_W \]
+$$
+P_W(\lambda) = O_W + \lambda\, d_W
+$$
 
 局部平面：
 
-\[ n\^T(P-P_0)=0 \]
+$$
+n^{T}\left( P - P_0 \right) = 0
+$$
 
 求交：
 
-\[ `\lambda`{=tex}= `\frac{n^T(P_0-O_W)}{n^Td_W}`{=tex} \]
+$$
+\lambda = \frac{n^{T}\left( P_0 - O_W \right)}{n^{T} d_W}
+$$
 
 最终交点：
 
-\[ P_W=O_W+`\lambda `{=tex}d_W \]
+$$
+P_W = O_W + \lambda\, d_W
+$$
 
 ### 代码目标
 
@@ -816,14 +837,18 @@ public:
 
 ### 联合优化模型
 
-\[ E= E\_{`\text{visual}`{=tex}}+ E\_{`\text{LiDAR}`{=tex}}+
-E\_{`\text{GNSS}`{=tex}}+ E\_{`\text{IMU}`{=tex}} \]
+$$
+E = E_{\text{visual}} + E_{\text{LiDAR}} + E_{\text{GNSS}} + E_{\text{IMU}}
+$$
 
 视觉重投影误差：
 
-\[ E\_{`\text{visual}`{=tex}}=
-`\sum`{=tex}*{i,j}`\rho`{=tex}`\left`{=tex}(
-\|u*{ij}-`\pi`{=tex}(K,T\_{C_j}^W,P_i^W)\|\^2 `\right`{=tex}) \]
+$$
+E_{\text{visual}} =
+\sum_{i,j} \rho\left(
+\left\| u_{ij} - \pi\left( K, T_{C_j}^{W}, P_i^{W} \right) \right\|^{2}
+\right)
+$$
 
 注意：四种残差不能仅仅形式上相加。必须建立正确的观测关联、状态参数和协方差模型；还要避免同一
 LiDAR 观测通过多个残差路径重复计入信息。
