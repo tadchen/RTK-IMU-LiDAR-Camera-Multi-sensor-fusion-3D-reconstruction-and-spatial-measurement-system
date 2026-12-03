@@ -25,16 +25,16 @@ Reconstruction and Measurement
 
   模块            技术
   --------------- ----------------------------------
-  开发语言        C++17
-  构建            CMake
-  点云处理        PCL
-  矩阵与几何      Eigen
-  图像处理        OpenCV
-  非线性优化      Ceres
-  GNSS 坐标转换   GeographicLib
-  可视化          PCL Visualizer / Open3D，后期 Qt
-  单元测试        GoogleTest（可选）
-  版本管理        Git
+  开发语言        C++17<br>
+  构建            CMake<br>
+  点云处理        PCL<br>
+  矩阵与几何      Eigen<br>
+  图像处理        OpenCV<br>
+  非线性优化      Ceres<br>
+  GNSS 坐标转换   GeographicLib<br>
+  可视化          PCL Visualizer / Open3D，后期 Qt<br>
+  单元测试        GoogleTest（可选）<br>
+  版本管理        Git<br>
 
 第一版以 C++17 + PCL + Eigen + OpenCV + Ceres 为主。暂时不同时引入
 GTSAM；完成局部优化后，再研究因子图和滑动窗口。
