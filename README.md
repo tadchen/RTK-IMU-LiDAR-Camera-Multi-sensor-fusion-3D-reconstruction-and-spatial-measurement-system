@@ -145,7 +145,7 @@ MultiSensorFusion/
 统一约定示例：
 
 $$
-P_A = T_A^{B} \, P_B
+P_A = T_A^{B} \ P_B
 $$
 
 表示将 B 坐标系下的点转换到 A 坐标系。
