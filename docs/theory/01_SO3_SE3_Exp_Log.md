@@ -304,7 +304,168 @@ Log 的逆程：$\rho = V^{-1} t$，$V^{-1} = I - \tfrac{1}{2}\phi^{\wedge}
 
 ---
 
-## 6. 在本项目中的落点（理论 → 后续阶段的映射）
+## 6. 坐标系百科：大地测量、导航与传感器坐标系
+
+多传感器融合的坐标系错误最后都表现为"偏移几十米"或"点云整体翻转"。
+本节把整条坐标链从地球尺度到像素尺度一次讲清。
+
+### 6.1 大地测量层：经纬高 → ECEF
+
+**椭球基准**：地球用参考椭球近似（两参数足够定位椭球）：
+
+| 基准 | 长半轴 a (m) | 扁率倒数 1/f | EPSG（地理 2D） | 备注 |
+|------|------------|-------------|----------------|------|
+| WGS84 | 6378137 | 298.257223563 | 4326 | GNSS 全球通用 |
+| CGCS2000 | 6378137 | 298.257222101 | 4490 | 中国法定基准，与 WGS84 差厘米级 |
+
+**EPSG 常用代码表**（EPSG = 欧洲石油测量组织维护的坐标系编号数据库，epsg.org）：
+
+| EPSG | 名称 | 坐标形式 | 典型用途 |
+|------|------|---------|---------|
+| 4326 | WGS84 地理 2D | 经度、纬度（度） | GNSS 原始输出、Web 地图 |
+| 4979 | WGS84 地理 3D | 经度、纬度、**椭球高** (度/m) | 带 高程的 GNSS 输出 |
+| 4978 | WGS84 地心直角（**ECEF**） | X、Y、Z（米） | 卫星轨道、惯导解算 |
+| 4490 | CGCS2000 地理 2D | 经度、纬度（度） | 国内测绘法定成果 |
+| 4547 | CGCS2000 / 3度带 高斯-克吕格 中央经线 114°E | 北、东（米，假东 500000） | 国内工程测量（适用 112.5°–115.5°E） |
+| 326xx / 327xx | UTM（WGS84，北/南半球） | 东、北（米） | 国际通用米制平面 |
+| 3857 | Web Mercator | 米（有纬度变形） | 在线地图瓦片 |
+| — | GCJ-02 / BD-09 | 经纬度加偏移 | 国内地图加密（**非** EPSG 标准） |
+
+**高斯-克吕格投影**（横轴墨卡托的我国版本）：按经度分带，每带各自展开成
+平面直角坐标。3 度带中央经线 $L_0 = 3n$（n 为带号），6 度带 $L_0 = 6n - 3$。
+EPSG:4547 是"带号截断版"（EPSG:4526 zone 38 去掉带号前缀），假东 500000 m
+避免坐标出现负数。**经典陷阱**：EPSG 官方轴序是 (northing, easting)，
+而多数软件默认 (east, north)——轴序错误是投影坐标混用的高发原因。
+
+**ECEF 定义**：原点在地球质心，X 轴指向本初子午线与赤道交点，
+Z 轴指向协议北极（CTP），Y 轴右手法则补全。
+
+**经纬高 → ECEF 闭式公式**（阶段 5 `GeodeticToECEF` 的实现依据）：
+
+$$
+N = \frac{a}{\sqrt{1 - e^2 \sin^2\varphi}}, \qquad
+\begin{cases}
+X = (N + h)\cos\varphi\cos\lambda \\
+Y = (N + h)\cos\varphi\sin\lambda \\
+Z = \left(N(1 - e^2) + h\right)\sin\varphi
+\end{cases}
+$$
+
+其中 $e^2 = 2f - f^2$（第一偏心率平方），$N$ 是卯酉圈曲率半径。
+反算（ECEF → 经纬高）用 Bowring 迭代或闭式解，GeographicLib 已实现，
+自实现时用它对照。
+
+**高程的两个概念**（量测系统必区分）：椭球高 h（相对参考椭球面，
+GNSS 直接输出）与正高 H（相对大地水准面，即"海拔"），两者差
+似大地水准面差距 ξ（我国境内约 −10 ~ +40 m）。**厘米级三维量测的
+高程验收必须写清用的是哪个高**。
+
+### 6.2 导航层：ENU 与 NED 局部切平面
+
+GNSS 输出的经纬度是角度，不能直接做米制几何运算；ECEF 数值又大且
+各轴含义不直观。工程做法：在测区选一个原点（φ₀, λ₀, h₀），
+把 ECEF 转**局部切平面**——该点与地球相切的平面坐标系：
+
+| 坐标系 | 轴定义 | 手性 | 使用领域 |
+|--------|--------|------|---------|
+| **ENU** | X 东、Y 北、Z 天（Up） | 右手 | ROS/SLAM/多数地面机器人 |
+| **NED** | X 北、Y 东、Z 地（Down） | 右手 | 航空、INS、PX4/ArduPilot |
+
+**ECEF → ENU**（原点 φ₀, λ₀）三步：① ECEF 平移差
+$d = P_{ecef} - P_{origin}$；② 用原点的纬经度构造旋转：
+
+$$
+\begin{bmatrix} E \\ N \\ U \end{bmatrix} =
+\begin{bmatrix}
+-\sin\lambda_0 & \cos\lambda_0 & 0 \\
+-\sin\varphi_0\cos\lambda_0 & -\sin\varphi_0\sin\lambda_0 & \cos\varphi_0 \\
+\cos\varphi_0\cos\lambda_0 & \cos\varphi_0\sin\lambda_0 & \sin\varphi_0
+\end{bmatrix}
+\begin{bmatrix} d_x \\ d_y \\ d_z \end{bmatrix}
+$$
+
+③ ENU ↔ NED 只是轴重排（固定置换矩阵，det = +1）：
+
+$$
+\begin{bmatrix} N \\ E \\ D \end{bmatrix} =
+\begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}
+\begin{bmatrix} E \\ N \\ U \end{bmatrix}
+$$
+
+**本项目约定**：世界系用 ENU（Z 向上与 LiDAR 系一致，减少一层
+上下颠倒的心智负担）；接触 Boreas/航空数据时再适配 NED。
+
+### 6.3 姿态角：yaw / pitch / roll 的两套约定
+
+欧拉角必须依附于"参考水平系 + 机体系"才有定义。两套主流组合：
+
+| 组合 | 水平系 | 机体系 | yaw（航向）定义 | roll/pitch 正方向 |
+|------|--------|--------|----------------|------------------|
+| 航空/INS | NED | FRD（前右下） | 从**北**起**顺时针**（罗盘航向） | roll 右倾正、pitch 抬头正 |
+| ROS/数学 | ENU | FLU（前左上） | 从 X 轴（东）起**逆时针**（数学角） | 同 ZYX 公式 |
+
+**换算陷阱**：航向角 heading 与数学 yaw 差一个 90° 与符号——
+
+$$
+\psi_{\text{math}} = 90^\circ - \text{heading}
+$$
+
+KITTI OXTS 的 yaw 字段是**罗盘航向**（北起顺时针，度），直接当数学
+yaw 用会整体转 90° 并镜像——阶段 5 处理 OXTS 位姿时的必查项。
+
+**与第 2.3 节的关系**：无论 NED-FRD 还是 ENU-FLU，机体到水平系的
+姿态矩阵都是 ZYX 形式 $R = R_z(\psi)R_y(\theta)R_x(\phi)$，
+差别只在各轴的物理指向与角度正负——又一次印证"先定约定再写码"。
+
+### 6.4 机体坐标系与传感器坐标系
+
+| 坐标系 | 轴定义 | 使用者 | 配套水平系 |
+|--------|--------|--------|-----------|
+| FRD 机体 | X 前、Y 右、Z 下 | 航空惯导、PX4、KITTI IMU | NED |
+| FLU 机体 | X 前、Y 左、Z 上 | ROS `base_link`、KITTI Velodyne | ENU |
+| OpenCV 相机 | X 右、Y 下、Z 前（光轴） | OpenCV、KITTI 相机、ROS `optical` | — |
+| OpenGL 相机 | X 右、Y 上、Z **后** | 图形渲染（看 −Z） | — |
+| 像素系 | u 右、v 下，原点左上 | 图像处理 | — |
+
+**相机系与机体系的固定旋转**（光学系 → FLU 机体，手眼标定前的先验）：
+机体"前"= 光学 +Z、"左"= 光学 −X、"上"= 光学 −Y：
+
+$$
+R_{body}^{optical} = \begin{bmatrix} 0 & 0 & 1 \\ -1 & 0 & 0 \\ 0 & -1 & 0 \end{bmatrix}
+$$
+
+**KITTI 的实际链路**（阶段 1/5/7 全要用）：
+
+- Velodyne 系：X 前、Y 左、Z 上（与 FLU 一致）；
+- 相机系：X 右、Y 下、Z 前（OpenCV）；
+- IMU/OXTS 系：X 前、Y 右、Z 下（FRD），yaw 为罗盘航向；
+- 位姿链：`T_w_imu`（OXTS 经纬高 + RPY 解算）→ `T_w_lidar = T_w_imu · T_imu_lidar`
+  （calib 的 `Tr_imu_to_velo` 取逆）→ `T_w_cam = T_w_lidar · T_lidar_cam`。
+  下标相消规则在第 4 节已锁死，这里就是实战。
+
+### 6.5 全链路速查图
+
+$$
+\text{pixel} \xrightarrow{K^{-1}} \text{camera}
+\xrightarrow{T_{body,cam}} \text{body(FLU)}
+\xrightarrow{R_{zyx}(\psi,\theta,\phi)} \text{ENU}
+\xrightarrow{R_{ECEF\leftarrow ENU}^{-1} + P_0} \text{ECEF}
+\xrightarrow{\text{Bowring}} \text{lon/lat/h}
+$$
+
+每个箭头都是一个 `T_dst_src`；哪个矩阵属于哪个时间戳，比矩阵本身更容易错。
+
+### 6.6 对本项目的工程落点
+
+1. 阶段 5 实现 `GeodeticToECEF`（6.1 公式）与 `ECEFToENU`（6.2 公式），
+   用 GeographicLib 对照验证；
+2. `config/sensor.yaml` 已记录本项目选择：ENU 世界系 + FLU 机体 +
+   OpenCV 相机系；后续新增传感器先在此登记轴定义再写代码；
+3. OXTS 航向角换算（6.3）在读取 KITTI 姿态前必须完成并写注释。
+
+---
+
+## 7. 在本项目中的落点（理论 → 后续阶段的映射）
 
 | 公式 | 使用位置 | 阶段 |
 |------|---------|------|
@@ -320,7 +481,7 @@ Log 的逆程：$\rho = V^{-1} t$，$V^{-1} = I - \tfrac{1}{2}\phi^{\wedge}
 
 ---
 
-## 7. 实现建议与下一步练习
+## 8. 实现建议与下一步练习
 
 `SE3` 类当前实现了表示与代数，Exp/Log 属于阶段 3（ICP 增量）前的必补项。
 建议练习（每个都配单元测试）：
@@ -333,7 +494,7 @@ Log 的逆程：$\rho = V^{-1} t$，$V^{-1} = I - \tfrac{1}{2}\phi^{\wedge}
 5. 验证 BCH 一阶项：对两个小旋转向量 φ₁、φ₂，比较
    `Log(Exp(φ₁)Exp(φ₂))` 与 `φ₁+φ₂` 的差随角度的增大速度（二阶）。
 
-## 8. 面试常见追问清单
+## 9. 面试常见追问清单
 
 1. SO(3) 为什么有 3 个自由度？如何从 9 个矩阵元素约束出来？
    （正交 6 条 + det 归一 1 条）
@@ -347,15 +508,31 @@ Log 的逆程：$\rho = V^{-1} t$，$V^{-1} = I - \tfrac{1}{2}\phi^{\wedge}
 6. Log 映射在 θ=π 附近为什么病态？怎么处理？
 7. 主动/被动旋转的区别？你的项目用的是哪种？
 8. `T.inverse()` 的平移为什么是 −Rᵀt？
+9. EPSG:4326、4979、4978 有什么区别？GNSS 输出应该选哪个？
+   （2D 经纬 / 3D 含椭球高 / 地心直角）
+10. ENU 和 NED 怎么互转？为什么航空用 NED、地面机器人多用 ENU？
+    （轴重排 + 手性；NED 的 Z 向下与"高度增加为负"的习惯）
+11. heading 和数学 yaw 的关系？把 KITTI OXTS 的 yaw 直接当数学角用会怎样？
+    （差 90° 且镜像）
+12. RTK 输出的椭球高和工程上的海拔高差多少？量测验收该怎么写？
+    （似大地水准面差距 ξ，可达数十米，必须声明高程基准）
+13. EPSG:4547 和 EPSG:4526 的区别？为什么投影坐标不会是负数？
+    （带号截断版 vs 完整带号版；假东 500000）
+14. 相机光学系（Z 前）到机体系（Z 上）的固定旋转是什么？为什么 ROS
+    把相机拆成 `camera_link` 和 `camera_optical_frame` 两个 frame？
 
-## 9. 参考资料
+## 10. 参考资料
 
 - Barfoot, *State Estimation for Robotics*，第 2 章（李群视角最严谨）
 - 高翔、张涛，《视觉 SLAM 十四讲》第 3、4 讲（中文入门首选）
 - Sophus 库源码（`so3.cpp` 的数值实现，θ 退化分支教科书级）
 - Ethan Eade, *Lie Groups for 2D and 3D Transformations*（推导简明）
+- EPSG 官方数据库：https://epsg.org（4326/4978/4979/4490/4547 的权威定义）
+- GeographicLib 文档（GeodeticToECEF/ECEFToENU 的参考实现与精度说明）
+- KITTI Raw devkit README（Tr_velo_to_cam / Tr_imu_to_velo 与 OXTS 字段说明）
+- ROS REP-103 / REP-105（FLU 机体与 ENU 世界系的社区标准）
 
 ---
 
-*最后更新：阶段 0 完成时（2026-12-06）。配套代码见 tests/test_se3.cpp，
-16 项断言全部通过。*
+*最后更新：阶段 0 完成时（2026-12-06），第 6 章坐标系百科为补充章节。
+配套代码见 tests/test_se3.cpp，16 项断言全部通过。*
