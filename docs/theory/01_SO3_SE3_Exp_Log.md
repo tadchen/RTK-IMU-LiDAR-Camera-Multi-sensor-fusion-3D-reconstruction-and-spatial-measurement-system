@@ -86,6 +86,52 @@ $$
 R = R_z(\text{yaw})\, R_y(\text{pitch})\, R_x(\text{roll})
 $$
 
+**三个基本旋转矩阵**（绕 X、Y、Z 轴转角 φ、θ、ψ，右手系）：
+
+$$
+R_x(\varphi) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\varphi & -\sin\varphi \\ 0 & \sin\varphi & \cos\varphi \end{bmatrix}, \quad
+R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix}, \quad
+R_z(\psi) = \begin{bmatrix} \cos\psi & -\sin\psi & 0 \\ \sin\psi & \cos\psi & 0 \\ 0 & 0 & 1 \end{bmatrix}
+$$
+
+（速记：绕哪个轴转，那个轴对应的行列就是单位矩阵的样子；
+非对角块是 [[cos, −sin],[sin, cos]] 的旋转块形式。）
+
+**第一步：计算 $R_y(\theta)\,R_x(\varphi)$**（内旋从最内层开始乘）：
+
+$$
+R_y R_x =
+\begin{bmatrix}
+\cos\theta & \sin\theta\sin\varphi & \sin\theta\cos\varphi \\
+0 & \cos\varphi & -\sin\varphi \\
+-\sin\theta & \cos\theta\sin\varphi & \cos\theta\cos\varphi
+\end{bmatrix}
+$$
+
+**第二步：左乘 $R_z(\psi)$，得最终结果**（记 cψ = cos yaw，sθ = sin pitch，以此类推）：
+
+$$
+\boxed{\ R = R_z(\psi)R_y(\theta)R_x(\varphi) =
+\begin{bmatrix}
+\cos\psi\cos\theta & \cos\psi\sin\theta\sin\varphi - \sin\psi\cos\varphi & \cos\psi\sin\theta\cos\varphi + \sin\psi\sin\varphi \\
+\sin\psi\cos\theta & \sin\psi\sin\theta\sin\varphi + \cos\psi\cos\varphi & \sin\psi\sin\theta\cos\varphi - \cos\psi\sin\varphi \\
+-\sin\theta & \cos\theta\sin\varphi & \cos\theta\cos\varphi
+\end{bmatrix}\ }
+$$
+
+**用最终矩阵反推提取公式**（把第 3 列第 1 行元素读出来）：
+
+- $R_{31} = -\sin\theta \Rightarrow \text{pitch} = \arcsin(-R_{31})$；
+- 第 3 行剩余元素 $R_{32} = \cos\theta\sin\varphi$、$R_{33} = \cos\theta\cos\varphi$，
+  两式相除 $\tan(\text{roll}) = R_{32}/R_{33}$，用 atan2 保住象限：
+  $\text{roll} = \operatorname{atan2}(R_{32}, R_{33})$；
+- 第 1 列剩余元素 $R_{21} = \sin\psi\cos\theta$、$R_{11} = \cos\psi\cos\theta$，
+  同理 $\text{yaw} = \operatorname{atan2}(R_{21}, R_{11})$。
+
+即提取公式不是背出来的，是从合成矩阵的元素结构**读**出来的。
+这也是测试用例 8（roll=0.2, pitch=−0.3, yaw=1.0 往返）能通过的原理：
+`FromEulerZYX` 合成上面的矩阵，`eulerZYX` 从元素反解，二者互逆。
+
 提取（`eulerZYX()`）：
 
 $$
