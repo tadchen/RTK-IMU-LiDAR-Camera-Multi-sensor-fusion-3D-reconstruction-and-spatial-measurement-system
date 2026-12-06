@@ -1,0 +1,23 @@
+# =============================================================================
+# calibration.yaml — 标定参数占位（阶段 1 读取 KITTI calib 后填充）
+#
+# KITTI Raw 标定文件说明（calib_cam_to_cam.txt 等）：
+#   - P_rect_XX: 修正后相机投影矩阵（3x4），含内参 K 与 T_C_R 右相机外参
+#   - R0_rect:   0 号相机修正旋转矩阵（3x3，行主序展开）
+#   - Tr_velo_to_cam: LiDAR -> 相机（未修正系）的 3x4 外参，即 T_C_L 的 [R|t]
+#   注意 KITTI 文件中的数字以空格分隔、行主序；解析时先转 Eigen 列主序认知。
+#
+# 【方向自检方法】（阶段 1 验收核心）
+#   将 LiDAR 点投影到图像：lambda*[u v 1]^T = K * T_C_L * [X_L Y_L Z_L 1]^T
+#   投影结果与图像物体边缘对齐 => 外参方向正确；
+#   出现"左右镜像"或"上下颠倒" => T_C_L 用反了，检查是否该用其逆。
+# =============================================================================
+camera_intrinsics:
+  K:
+    pending: true
+  distortion:
+    pending: true
+
+lidar_camera_extrinsics:
+  T_camera_lidar:  # T_C_L
+    pending: true

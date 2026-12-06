@@ -1,0 +1,21 @@
+# Build output
+build/
+out/
+cmake-build-*/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+
+# Dataset files are large; never commit raw data
+data/kitti/
+*.bin
+*.pcd
+
+# Third-party archives (source kept after extraction)
+third_party/*.zip
+
+# Logs and temp
+*.log
+*.tmp

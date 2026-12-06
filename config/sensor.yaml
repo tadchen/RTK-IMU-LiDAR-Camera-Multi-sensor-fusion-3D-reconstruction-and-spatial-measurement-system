@@ -1,0 +1,37 @@
+# =============================================================================
+# sensor.yaml — 传感器坐标系约定（全项目唯一的约定真源）
+#
+# 【变换约定】P_dst = T_dst_src * P_src
+#   T_dst_src 表示"把 src 系下的点变换到 dst 系"，下标顺序 = 变换方向。
+#   复合时中间下标相消：T_W_C = T_W_L * T_L_C。
+#
+# 【各坐标系定义】（KITTI Raw 约定）
+#   world (W):   第一帧 LiDAR 位置为原点的世界系，Z 轴向上，X 轴前进方向
+#   lidar  (L):  Velodyne 传感器系，Z 轴向上，X 轴向前
+#   camera (C):  OpenCV 相机系，Z 轴向前（光轴），X 轴向右，Y 轴向下
+#   imu    (I):  IMU 体坐标系
+#   enu    (E):  东-北-天（East-North-Up）地理系，GNSS 轨迹的统一表达
+#
+# 【易错点备忘】
+#   - Camera 系 Z 向前、LiDAR 系 Z 向上：两者间必然含 90° 级旋转，
+#     投影方向错误时首先检查 T_C_L 的旋转分量是否为转置（方向反了）。
+#   - 点可以变换，方向向量只能旋转（不能加平移）。
+# =============================================================================
+sensors:
+  lidar:
+    type: "velodyne_hdle_64e"
+    frame_id: "lidar"
+  camera:
+    type: "pinhole"
+    frame_id: "camera"
+  imu:
+    frame_id: "imu"
+  gnss:
+    frame_id: "enu"
+
+# 各传感器的安装外参占位（拿到 KITTI calib 文件后填入并注明来源）
+extrinsics:
+  T_lidar_camera:  # T_L_C: camera 系 -> lidar 系
+    pending: true
+  T_imu_lidar:     # T_I_L: lidar 系 -> imu 系
+    pending: true
