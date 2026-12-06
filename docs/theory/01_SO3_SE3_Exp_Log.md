@@ -304,6 +304,144 @@ Log 的逆程：$\rho = V^{-1} t$，$V^{-1} = I - \tfrac{1}{2}\phi^{\wedge}
 
 ---
 
+### 5.6 李群/李代数的正式定义与李括号
+
+**群的四条公理**（SO(3)、SE(3) 全部满足）：封闭性、结合律、单位元、逆元。
+"李群"= 群 + **光滑流形**：元素连续变化、乘法与求逆是光滑映射——
+这保证了"在流形上做微积分"是有意义的。
+
+**李代数的正式定义**：李群在**单位元处的切空间** $𝔤$，配一个二元运算
+**李括号** $[\cdot,\cdot]$，满足封闭性、双线性、反对称、雅可比恒等式。
+李括号刻画了"两个无穷小变换交换后差多少"——**不可交换性的精确度量**。
+
+**so(3) 的李括号就是叉积**（重要结论，一行写完）：
+
+$$
+[\phi_1^{\wedge}, \phi_2^{\wedge}] = \phi_1^{\wedge}\phi_2^{\wedge} - \phi_2^{\wedge}\phi_1^{\wedge}
+= (\phi_1 \times \phi_2)^{\wedge}
+$$
+
+这解释了 5.3 节 BCH 公式里出现的交叉项为什么长得像叉积。
+
+**se(3) 的李括号**（$\xi_i = [\rho_i, \phi_i]^T$）：
+
+$$
+[\xi_1, \xi_2] = \begin{bmatrix} \phi_1 \times \rho_2 - \phi_2 \times \rho_1 \\ \phi_1 \times \phi_2 \end{bmatrix}^{\vee\text{形式}}
+$$
+
+平移部分也被旋转"搅动"——与 5.5 节 V 矩阵的耦合现象同源。
+
+> **面试表达**：李括号把"旋转不可交换"从直觉升级为可计算的代数结构，
+> so(3) 的括号就是叉积。IMU 预积分、扰动雅可比里的所有高阶修正项
+> 本质都是李括号的组合。
+
+### 5.7 伴随表示（Adjoint）与左右雅可比
+
+**伴随性质**：共轭操作把切向量"搬运"到另一个切空间。
+
+$$
+R\,\operatorname{Exp}(\phi^{\wedge})\,R^T = \operatorname{Exp}\big((R\phi)^{\wedge}\big)
+$$
+
+几何含义：**旋转向量在另一个坐标系下的表达就是 $R\phi$**——
+伴随是"角速度/位姿增量如何跨坐标系变换"的数学本体。
+
+SE(3) 版本（$T = (R, t)$，$6\times6$ 矩阵形式）：
+
+$$
+T\,\operatorname{Exp}(\xi^{\wedge})\,T^{-1} = \operatorname{Exp}\big((\mathrm{Ad}_T\,\xi)^{\wedge}\big), \qquad
+\mathrm{Ad}_T = \begin{bmatrix} R & 0 \\ t^{\wedge} R & R \end{bmatrix}
+$$
+
+**用途预告**（这也是它出现在所有 LIO 论文公式里的原因）：
+IMU 预积分的协方差传播、误差状态 EKF（InEKF）的预测雅可比、
+ICP 对复合变换求导时的链式法则（$\partial\!\log(T_1T_2)$ 需要用
+$\mathrm{Ad}$ 把 $T_2$ 处的增量"搬"回 $T_1$ 处）。
+
+**左/右雅可比**（连接"切空间加法"与"流形乘法"的两座桥）：
+
+$$
+\mathrm{J}^l(\phi) = I + \frac{1-\cos\theta}{\theta^2}\,\phi^{\wedge} + \frac{\theta - \sin\theta}{\theta^3}\,(\phi^{\wedge})^2
+$$
+
+$$
+\mathrm{J}^r(\phi) = \mathrm{J}^l(-\phi)
+$$
+
+**核心恒等式**（扰动模型的出发点，θ→0 时两者退化为 I）：
+
+$$
+\operatorname{Exp}(\phi + \delta\phi) \approx
+\underbrace{\operatorname{Exp}(\phi)\,\operatorname{Exp}\big((\mathrm{J}^r(\phi)\,\delta\phi)^{\wedge}\big)}_{\text{右扰动}}
+\approx
+\underbrace{\operatorname{Exp}\big((\mathrm{J}^l(\phi)\,\delta\phi)^{\wedge}\big)\,\operatorname{Exp}(\phi)}_{\text{左扰动}}
+$$
+
+**两个漂亮的联系**：
+
+1. 5.5 节 SE(3) 指数映射里的 **V 矩阵其实就是 $\mathrm{J}^l(\phi)$**——
+   "平移被旋转带动"与"切空间映射回流形的畸变"是同一件事；
+2. $\operatorname{Exp}(\phi^{\wedge})\,\mathrm{J}^r = \mathrm{J}^l\,\operatorname{Exp}(\phi^{\wedge})$，
+   左右雅可比是同一个线性映射在两个规范下的坐标。
+
+**BCH 公式的阶数结构**（so(3)，说明误差从哪来）：
+
+$$
+\ln\big(\operatorname{Exp}(\phi_1^{\wedge})\operatorname{Exp}(\phi_2^{\wedge})\big)
+= \phi_1 + \phi_2 + \tfrac{1}{2}\,\phi_1 \times \phi_2 + \tfrac{1}{12}\,\phi_1 \times (\phi_1 \times \phi_2) + \tfrac{1}{12}\,\phi_2 \times (\phi_2 \times \phi_1) + O(\theta^4)
+$$
+
+一阶近似（直接相加）的误差是**二阶小量**：角度 0.1 rad 时相对误差约
+5%，0.5 rad 时约 25%——这就是"小角度才能相加"的定量版本，
+也是 IMU 积分必须细分子步的原因。
+
+### 5.8 李群上的扰动模型与不确定性表达
+
+**位姿增量的两种参数化**（优化器迭代一步 = 切空间里走一小步）：
+
+- 左扰动：$T \leftarrow \operatorname{Exp}(\delta\xi^{\wedge})\,T$（增量在**世界系**表达）
+- 右扰动：$T \leftarrow T\,\operatorname{Exp}(\delta\xi^{\wedge})$（增量在**自身系**表达）
+
+**点变换对扰动的导数**（ICP 残差、重投影残差求导的基石，左扰动）：
+对 $p' = Rp + t$，扰动 $\xi = [\delta\rho, \delta\phi]$：
+
+$$
+\frac{\partial p'}{\partial \delta\rho} = I, \qquad
+\frac{\partial p'}{\partial \delta\phi} = -(Rp)^{\wedge}
+$$
+
+推导一行：$\operatorname{Exp}(\delta\phi^{\wedge})(Rp) \approx Rp + \delta\phi \times (Rp)
+= Rp - (Rp)^{\wedge}\delta\phi$（叉积反对称的再次出场）。
+这与《视觉 SLAM 十四讲》第 4 讲的结论一致，可直接对照。
+
+**流形上的高斯噪声**：位姿不确定性的正确写法不是给 R 的 9 个元素加
+协方差（会破坏正交约束），而是定义在**切空间**：
+
+$$
+T = \bar{T}\,\operatorname{Exp}(\xi^{\wedge}), \qquad \xi \sim \mathcal{N}(0, \Sigma \in \mathbb{R}^{6\times6})
+$$
+
+误差状态 EKF（InEKF）、IMU 预积分的协方差传播全部建立在此模型上。
+这也是 README 阶段 6"设置协方差和信息矩阵"的数学底座。
+
+**四元数侧的对应关系**（收束 2.1 节的伏笔）：纯四元数指数映射给出
+单位四元数 $q(\phi) = [\cos(\theta/2),\ n\sin(\theta/2)]$——**半角**来源
+于 S³ 对 SO(3) 的**双覆盖**。拓扑解释：SO(3) 不是单连通的
+（基本群 $\pi_1 = \mathbb{Z}_2$），四元数所在的球面 S³ 单连通，
+因此 slerp 插值在 S³ 上永远光滑，映射回 SO(3) 也没有奇点——
+四元数"没有万向锁"的深层原因不在代数而在拓扑。
+
+> **面试表达**：位姿不确定性必须定义在切空间（6 维）而不是矩阵元素上，
+> 扰动走 $\operatorname{Exp}$ 回流形。这一句话能同时回答"为什么 InEKF/预积分
+> 都长这样"和"你的协方差是怎么定义的"。
+
+
+
+多传感器融合的坐标系错误最后都表现为"偏移几十米"或"点云整体翻转"。
+本节把整条坐标链从地球尺度到像素尺度一次讲清。
+
+---
+
 ## 6. 坐标系百科：大地测量、导航与传感器坐标系
 
 多传感器融合的坐标系错误最后都表现为"偏移几十米"或"点云整体翻转"。
@@ -520,6 +658,14 @@ $$
     （带号截断版 vs 完整带号版；假东 500000）
 14. 相机光学系（Z 前）到机体系（Z 上）的固定旋转是什么？为什么 ROS
     把相机拆成 `camera_link` 和 `camera_optical_frame` 两个 frame？
+15. 李括号的物理含义？so(3) 的李括号对应什么运算？（叉积）
+16. 伴随表示 Ad 做什么用的？$\operatorname{Exp}(\phi)R = R\operatorname{Exp}(R^T\phi)$
+    说明什么？（旋转向量跨坐标系搬运）
+17. 左雅可比和右雅可比的区别？什么时候用哪个？（左扰动 vs 右扰动参数化）
+18. 为什么位姿协方差不能定义在旋转矩阵 9 个元素上？
+    （破坏正交约束，须定义在 6 维切空间）
+19. 四元数双覆盖的拓扑根源？为什么 slerp 没有奇点？
+    （SO(3) 基本群 Z₂ 不单连通；S³ 单连通）
 
 ## 10. 参考资料
 
@@ -531,6 +677,8 @@ $$
 - GeographicLib 文档（GeodeticToECEF/ECEFToENU 的参考实现与精度说明）
 - KITTI Raw devkit README（Tr_velo_to_cam / Tr_imu_to_velo 与 OXTS 字段说明）
 - ROS REP-103 / REP-105（FLU 机体与 ENU 世界系的社区标准）
+- Joan Solà, *Quaternion kinematics for the error-state Kalman filter*（左右雅可比、
+  流形扰动模型与 IMU 预积分的最完整推导）
 
 ---
 
